@@ -31,6 +31,7 @@ canvas:focus-visible{box-shadow:0 0 0 3px #ff4fa3}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .bar button{font:16px "RocknRoll One",sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid #1b1424;background:#ffc400;color:#1b1424;cursor:pointer}
 .bar button.alt{background:#fff4e0}
+.bar button:disabled{opacity:.45;cursor:not-allowed}
 .bar button:focus-visible{outline:3px solid #ff4fa3;outline-offset:2px}
 </style>
 <header class="top">
@@ -533,6 +534,7 @@ function drawMenu(){
   txt('Click a chapter or press 1–5 · ← → and Enter also work',W/2,640,INK,19,'center',TXT);
 }
 function render(){
+  syncUI();
   ctx.save();if(G&&G.shake>0)ctx.translate(rnd(-5,5),rnd(-5,5));
   if(S==='MENU'){drawMenu();ctx.restore();return}
   if(S==='STORY'){drawStory();ctx.restore();return}
@@ -573,8 +575,21 @@ window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
   if(k==='h')hint();if(k==='q')ionizer();if(k==='e')shield();if(k==='t')testRelay();
 });
 const $=id=>document.getElementById(id);
-$('bBeam').onclick=()=>{audioOn();startBeam();cv.focus()};$('bStart').onclick=()=>{enter();cv.focus()};$('bRestart').onclick=()=>{restart();cv.focus()};
-$('bHint').onclick=()=>{hint();cv.focus()};$('bLevels').onclick=()=>{if(S!=='MENU')toMenu();cv.focus()};$('bSkip').onclick=()=>{skip();cv.focus()};
+const bBeam=$('bBeam'),bStart=$('bStart'),bRestart=$('bRestart'),bHint=$('bHint'),bLevels=$('bLevels'),bSkip=$('bSkip');
+let lastUi='';
+function syncUI(){
+  const key=`${S}:${G?G.running:0}:${G?G.ended:0}:${lvl}`;if(key===lastUi)return;lastUi=key;
+  bBeam.disabled=S!=='PLAY'||!G||G.running||G.ended;
+  bRestart.disabled=S==='MENU'||S==='STORY';
+  bHint.disabled=S!=='PLAY'||!G||G.ended;
+  bLevels.disabled=S==='MENU';
+  bSkip.disabled=S!=='STORY';
+  bStart.disabled=S==='PLAY'&&G&&G.running;
+  const label=S==='MENU'?'Granary Quadrupole chapter menu. Press Enter to start.':S==='STORY'?'Granary Quadrupole cutscene. Press Enter to continue or S to skip.':S==='PLAY'?`Granary Quadrupole ${G.c.ch}. Press Space to start beam.`:'Granary Quadrupole level complete. Press Enter to continue.';
+  cv.setAttribute('aria-label',label);
+}
+bBeam.onclick=()=>{audioOn();startBeam();cv.focus()};bStart.onclick=()=>{enter();cv.focus()};bRestart.onclick=()=>{restart();cv.focus()};
+bHint.onclick=()=>{audioOn();hint();cv.focus()};bLevels.onclick=()=>{audioOn();if(S!=='MENU')toMenu();cv.focus()};bSkip.onclick=()=>{audioOn();skip();cv.focus()};
 
 /* ---------- audio ---------- */
 let AC=null;
