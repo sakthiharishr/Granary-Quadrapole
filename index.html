@@ -79,11 +79,17 @@ const LEVELS=[
   tip:'Click stations so the colours alternate. Keep the glow inside the tube, then press Start beam.'}
 ];
 
+/* ---------- progress ---------- */
+let prog={stars:[],best:[]};
+try{const p=JSON.parse(localStorage.getItem('gq-prog')||'null');if(p&&p.stars)prog=p}catch(e){}
+const save=()=>{try{localStorage.setItem('gq-prog',JSON.stringify(prog))}catch(e){}};
+const unlocked=i=>i===0||(prog.stars[i-1]||0)>0;
+
 /* ---------- paths ---------- */
 function mkPath(pts){const seg=[];let s=0;for(let i=1;i<pts.length;i++){const[a,b]=pts[i-1],[c,d]=pts[i],l=Math.hypot(c-a,d-b);seg.push({a:[a,b],t:[(c-a)/l,(d-b)/l],s,l});s+=l}return{pts,seg,L:s}}
 function at(p,s){s=clamp(s,0,p.L);let g=p.seg[p.seg.length-1];for(const q of p.seg)if(s<=q.s+q.l){g=q;break}const u=s-g.s;return[g.a[0]+g.t[0]*u,g.a[1]+g.t[1]*u,-g.t[1],g.t[0]]}
 
-let S='PLAY',lvl=0,G=null,sel=0;
+let S='MENU',lvl=0,G=null,menuSel=0,sel=0;
 
 function loadLevel(i){
   lvl=i;const c=LEVELS[i];
@@ -113,7 +119,7 @@ function trace(pols,worst,record){
 }
 function pols(){return G.st.map(o=>o.pol)}
 function computeEnv(){const r=trace(pols(),false,true);G.env=r.env;G.fits=r.ok;G.fitsWorst=r.ok}
-loadLevel(0);
+function startLevel(i){loadLevel(i);S='PLAY'}
 
 function sfx(o,t,c){const[x,y]=stPos(o);G.fx.push({x,y:y-46,text:t,col:c,t:0})}
 function flipSt(o,byPlayer=true){
@@ -147,7 +153,8 @@ function update(dt){
 function end(win,why){
   if(G.ended)return;G.ended=true;G.why=why||'';G.time=G.t;const c=G.c;
   if(win){G.starList=[true,G.lost<=c.starLoss,c.time-G.t>=c.starTime];G.stars=G.starList.filter(Boolean).length;
-    G.score=Math.max(100,Math.round(1000-G.lost*60+(c.time-G.t)*8));S='RESULT';chime([523,659,784,1046]);burst(W/2,H/2)}
+    G.score=Math.max(100,Math.round(1000-G.lost*60+(c.time-G.t)*8+(G.tools.ion+G.tools.shield)*150));G.newBest=!(prog.best[lvl]>=G.score);
+    prog.stars[lvl]=Math.max(prog.stars[lvl]||0,G.stars);prog.best[lvl]=Math.max(prog.best[lvl]||0,G.score);save();S='RESULT';chime([523,659,784,1046]);burst(W/2,H/2)}
   else{S='LOSE';chime([330,247,196])}
 }
 
@@ -256,28 +263,54 @@ function overlay(head,lines,cta,starList){
       txt(n[k],x,y+108,on?'#fff':'#8a809a',17,'center',HUDF)});y+=130}
   lines.forEach((s,i)=>txt(s,W/2,y+60+i*36,'#fff4e0',22,'center',TXT));if(cta)txt(cta,W/2,y+60+lines.length*36+50,GOLD,26,'center',TF,6);
 }
+const cards=()=>LEVELS.map((L,i)=>({x:70+i*232,y:330,w:212,h:260,i}));
+function drawMenu(){
+  scenery(false,false);ctx.fillStyle='rgba(255,250,240,.55)';ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.translate(W/2,110);ctx.rotate(-.025);txt('GRANARY',-210,0,PINK,72,'center',TF,10);txt('QUADRUPOLE',190,20,CYAN,64,'center',TF,10);ctx.restore();
+  txt('Keep the ion beam inside the tube. Alternate the magnets. Save the harvest!',W/2,190,INK,22,'center',TXT);
+  const total=prog.stars.reduce((a,b)=>a+(b||0),0);txt(`Pick a chapter  ·  ★ ${total}/${LEVELS.length*3}`,W/2,290,INK,26,'center',TF,0);
+  cards().forEach(({x,y,w,h,i})=>{const L=LEVELS[i],on=i===menuSel,open=unlocked(i),st=prog.stars[i]||0;
+    ctx.save();ctx.translate(x+w/2,y+h/2);ctx.rotate((i-2)*.012);ctx.translate(-x-w/2,-y-h/2);
+    ctx.fillStyle=open?'#fff':'#e8dcc8';ctx.strokeStyle=INK;ctx.lineWidth=on?6:4;ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
+    ctx.fillStyle=open?L.col:'#b0a8a0';ctx.fillRect(x,y,w,52);ctx.strokeRect(x,y,w,52);txt(L.key,x+w/2,y+38,'#fff',28,'center',TF,6);
+    txt(L.ch.split('· ')[1],x+w/2,y+84,INK,17,'center',TXT);
+    if(!open){ctx.strokeStyle=INK;ctx.lineWidth=5;ctx.beginPath();ctx.arc(x+w/2,y+140,14,Math.PI,0);ctx.stroke();ctx.fillStyle=INK;rr(x+w/2-22,y+140,44,36,6);ctx.fill();txt(`Clear ${LEVELS[i-1].key} first`,x+w/2,y+222,'#6a5a74',16,'center',TXT)}
+    else{const f=['Line up the magnets','Winding tube','Clogged hoppers','Split lanes · 2 bins','Lightning EMP'][i];txt(f,x+w/2,y+130,INK,18,'center',HUDF);
+      txt(`${L.time}s · lose at ${L.limit}`,x+w/2,y+160,'#6a5a74',15,'center',TXT);
+      for(let k=0;k<3;k++)txt('★',x+w/2-30+k*30,y+212,k<st?GOLD:'#d6cfc4',30,'center',HUDF,k<st?4:0);
+      txt(prog.best[i]?`Best ${prog.best[i]}`:'Not cleared',x+w/2,y+244,prog.best[i]?'#2a8a3a':'#9a8fa4',15,'center',HUDF)}
+    if(on)kira(x+w-8,y+8,14,GOLD);ctx.restore()});
+  txt('Click a chapter or press 1–5 · ← → and Enter also work',W/2,640,INK,19,'center',TXT);
+}
 function render(){
   ctx.save();if(G&&G.shake>0)ctx.translate(rnd(-5,5),rnd(-5,5));
+  if(S==='MENU'){drawMenu();ctx.restore();return}
   drawWorld();drawHUD();
-  if(S==='RESULT'){overlay('CLEAR!!',[`Lost ${G.lost} · ${(G.c.time-G.time).toFixed(0)}s left · ${G.clicks} flips · score ${G.score}`],'Enter or R: replay',G.starList)}
-  if(S==='LOSE')overlay('BEAM LOST…',[G.why],'R to retry');
+  if(S==='RESULT'){const last=lvl===LEVELS.length-1;overlay('CLEAR!!',[`Lost ${G.lost} · ${(G.c.time-G.time).toFixed(0)}s left · ${G.clicks} flips · score ${G.score}${G.newBest?' · NEW BEST!':''}`],
+    last?'Enter: chapters':'Enter: next · R: replay · L: chapters',G.starList)}
+  if(S==='LOSE')overlay('BEAM LOST…',[G.why],'R to retry · L for chapters');
   ctx.restore();
 }
 
 /* ---------- input ---------- */
 function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
+function chooseLevel(i){if(!unlocked(i)){beep(90);return}menuSel=i;audioOn();startLevel(i)}
 cv.addEventListener('pointerdown',e=>{audioOn();cv.focus();const[x,y]=pos(e);
+  if(S==='MENU'){const c=cards().find(c=>x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h);if(c)chooseLevel(c.i);return}
   if(S!=='PLAY'){enter();return}
   const b=hudBtns.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b){b.act();return}
   let best=null,bd=48;G.st.forEach(o=>{const[a,c]=stPos(o),d=Math.hypot(x-a,y-c);if(d<bd){bd=d;best=o}});if(best)flipSt(best)});
 cv.addEventListener('pointermove',e=>{if(S!=='PLAY')return;const[x,y]=pos(e);G.st.forEach(o=>{const[a,c]=stPos(o);if(Math.hypot(x-a,y-c)<48)sel=o.id})});
-function enter(){audioOn();if(S==='RESULT'||S==='LOSE'){loadLevel(lvl);S='PLAY'}}
-function restart(){audioOn();loadLevel(lvl);S='PLAY'}
+function enter(){audioOn();if(S==='MENU')chooseLevel(menuSel);else if(S==='RESULT'){if(lvl<LEVELS.length-1){menuSel=lvl+1;startLevel(lvl+1)}else toMenu()}else if(S==='LOSE')startLevel(lvl)}
+function restart(){audioOn();if(S==='MENU')return;startLevel(lvl)}
+function toMenu(){S='MENU';menuSel=lvl}
 window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
   if(k===' '||k.startsWith('arrow'))e.preventDefault();if(e.repeat)return;
   if(k==='enter'){enter();return}
   if(k===' '){startBeam();return}
+  if(k==='l'&&S!=='MENU'){toMenu();return}
   if(k==='r'){restart();return}
+  if(S==='MENU'){const L=LEVELS.length;if(/^[1-9]$/.test(k)&&+k<=L)chooseLevel(+k-1);if(k==='arrowright')menuSel=(menuSel+1)%L;if(k==='arrowleft')menuSel=(menuSel+L-1)%L;return}
   if(S!=='PLAY')return;const n=G.st.length;
   if(k==='arrowright'){sel=(sel+1)%n;return}if(k==='arrowleft'){sel=(sel+n-1)%n;return}
   if(k==='f'||k==='arrowup'||k==='arrowdown'){flipSt(G.st[sel]);return}
@@ -285,6 +318,7 @@ window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
 });
 const $=id=>document.getElementById(id);
 $('bBeam').onclick=()=>{audioOn();startBeam();cv.focus()};$('bStart').onclick=()=>{enter();cv.focus()};$('bRestart').onclick=()=>{restart();cv.focus()};
+$('bLevels').onclick=()=>{if(S!=='MENU')toMenu();cv.focus()};
 
 /* ---------- audio ---------- */
 let AC=null;
