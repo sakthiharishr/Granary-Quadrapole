@@ -88,7 +88,12 @@ const LEVELS=[
   lanes:[{pts:[[110,190],[640,190]],next:[1,2],bin:null},{pts:[[640,190],[1170,190]],next:[],bin:0},
          {pts:[[640,190],[760,320],[210,320],[120,430],[210,560],[1170,560]],next:[],bin:1}],
   init:[1,1,1,-1,1,1,1,-1,-1,1,-1,1,1],lock:[1],hop:[{lane:2,s0:1250,s1:1400,factor:.56,period:10,phase:3}],emp:0,
-  tip:'The distributor splits the beam into two lanes. Both bins need their quota.'}
+  tip:'The distributor splits the beam into two lanes. Both bins need their quota.'},
+ {key:'God',ch:'Chapter 5 · Storm Over Kibigaoka',col:'#ff3b3b',time:90,limit:8,quota:[12,12],speed:290,starLoss:2,starTime:15,tools:{ion:1,shield:1},
+  lanes:[{pts:[[110,190],[640,190]],next:[1,2],bin:null},{pts:[[640,190],[1060,190],[1170,300],[1080,400],[900,400]],next:[],bin:0},
+         {pts:[[640,190],[700,300],[200,300],[120,420],[210,560],[1170,560]],next:[],bin:1}],
+  init:[1,-1,-1,1,1,-1,1,1,-1,-1,1,-1,1,1,-1],lock:[0,6],hop:[{lane:1,s0:500,s1:640,factor:.56,period:9,phase:1},{lane:2,s0:1150,s1:1300,factor:.56,period:9,phase:5.5}],emp:10,
+  tip:'Lightning flips and locks the LAST switch you touched. Tap the TEST relay (T) after fixing!'}
 ];
 
 /* ---------- story: T title, N narration, H Hina, G Gramps, K Kaito, M Mochi. Optional 3rd item = SFX ---------- */
@@ -117,7 +122,14 @@ const STORY=[
   ['K','Two lanes, two bins. Each lane has its own stations, and both quotas count.'],
   ['H','You take theory, I take the hoppers?'],
   ['K','…Fine. Partner.'],
-  ['G','Heh. Now that’s a crew.']]
+  ['G','Heh. Now that’s a crew.']],
+ [['T','Chapter 5','Storm Over Kibigaoka'],
+  ['N','The storm arrives. Lightning cracks over the terraces, and every surge races through the control room.','ピカッ'],
+  ['K','Each surge flips and locks the LAST switch you touched! For four whole seconds!'],
+  ['H','Then I’ll make the lightning hit something harmless… the TEST relay! Fix the line, then tap T!'],
+  ['K','That’s… actually brilliant. And E fires the Surge Shield once.'],
+  ['G','Steady hands, Hina. The whole valley is counting on this harvest.'],
+  ['H','Ion-Sort Line, full power! Let’s GO!','ドドド']]
 ];
 
 /* ---------- progress ---------- */
@@ -443,7 +455,8 @@ function drawStory(){
       txt('Press Enter or click',W/2,520,'#fff',22,'center',HUDF,4)});return}
   const txtShown=ln[1].slice(0,Math.floor(story.ch)),done=story.ch>=ln[1].length,talk=!done&&Math.sin(G.anim*22)>0;
   if(ln[0]==='N'){
-    panel([[30,30],[W-30,40],[W-40,500],[40,486]],()=>{scenery(storm,night);if(G){G.lanes.forEach(l=>{tubePath(l.path);ctx.strokeStyle=INK;ctx.lineWidth=26;ctx.lineCap='round';ctx.stroke();ctx.strokeStyle=PINK;ctx.lineWidth=8;ctx.stroke()})}});
+    panel([[30,30],[W-30,40],[W-40,500],[40,486]],()=>{scenery(storm,night);if(G){G.lanes.forEach(l=>{tubePath(l.path);ctx.strokeStyle=INK;ctx.lineWidth=26;ctx.lineCap='round';ctx.stroke();ctx.strokeStyle=PINK;ctx.lineWidth=8;ctx.stroke()})}
+      if(storm&&Math.sin(G.anim*3)>.7){ctx.strokeStyle='#fff';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(700,40);ctx.lineTo(660,160);ctx.lineTo(720,170);ctx.lineTo(640,320);ctx.stroke()}});
     ctx.fillStyle='#fff';ctx.strokeStyle=INK;ctx.lineWidth=4;ctx.fillRect(120,520,1040,140);ctx.strokeRect(120,520,1040,140);wrap(txtShown,150,566,980,34,INK,24);
     if(ln[2]){ctx.save();ctx.translate(1060,140);ctx.rotate(.12);txt(ln[2],0,0,'#fff',70,'center',TF,10);ctx.restore()}
   }else{const who=ln[0],c=CAST[who];
