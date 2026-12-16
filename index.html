@@ -83,7 +83,12 @@ const LEVELS=[
  {key:'High',ch:'Chapter 3 · Hammer Rash',col:'#ffb03b',time:80,limit:8,quota:[16],speed:250,starLoss:2,starTime:35,tools:{ion:1,shield:0},
   lanes:[{pts:[[110,200],[1080,200],[1170,300],[1080,400],[220,400],[130,500],[220,600],[1170,600]],next:[],bin:0}],
   init:[1,-1,1,1,-1,1,-1,-1,1,-1,1,1,-1,1,1],lock:[4],hop:[{lane:0,s0:560,s1:700,factor:.58,period:9,phase:2},{lane:0,s0:1700,s1:1840,factor:.58,period:9,phase:6.5}],emp:0,
-  tip:'Hoppers clog and squeeze the tube (dashed line). Make the beam fit the squeeze too.'}
+  tip:'Hoppers clog and squeeze the tube (dashed line). Make the beam fit the squeeze too.'},
+ {key:'Extreme',ch:'Chapter 4 · Two Bins, One Beam',col:'#c37bff',time:100,limit:10,quota:[10,10],speed:250,starLoss:3,starTime:30,tools:{ion:1,shield:0},
+  lanes:[{pts:[[110,190],[640,190]],next:[1,2],bin:null},{pts:[[640,190],[1170,190]],next:[],bin:0},
+         {pts:[[640,190],[760,320],[210,320],[120,430],[210,560],[1170,560]],next:[],bin:1}],
+  init:[1,1,1,-1,1,1,1,-1,-1,1,-1,1,1],lock:[1],hop:[{lane:2,s0:1250,s1:1400,factor:.56,period:10,phase:3}],emp:0,
+  tip:'The distributor splits the beam into two lanes. Both bins need their quota.'}
 ];
 
 /* ---------- story: T title, N narration, H Hina, G Gramps, K Kaito, M Mochi. Optional 3rd item = SFX ---------- */
@@ -106,7 +111,13 @@ const STORY=[
   ['G','Nobody goes into those bins. Bridged grain is a liar: it looks solid, and it isn’t. We fix it from outside.'],
   ['K','When a hopper clogs, that part of the tube gets narrower. The dashed line shows how narrow.'],
   ['H','So the beam has to fit the squeeze too… I can shift where it’s thin by changing the pattern!'],
-  ['M','Q gives you one Ionizer blast: a wider tube for five seconds! Chirp!']]
+  ['M','Q gives you one Ionizer blast: a wider tube for five seconds! Chirp!']],
+ [['T','Chapter 4','Two Bins, One Beam'],
+  ['N','Festival eve. Seed rice AND feed wheat must both be sorted. The old distributor, the “octopus”, splits the beam in two.','ガコン'],
+  ['K','Two lanes, two bins. Each lane has its own stations, and both quotas count.'],
+  ['H','You take theory, I take the hoppers?'],
+  ['K','…Fine. Partner.'],
+  ['G','Heh. Now that’s a crew.']]
 ];
 
 /* ---------- progress ---------- */
