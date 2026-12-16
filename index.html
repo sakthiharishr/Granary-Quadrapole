@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Granary Quadrupole</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Bangers&family=Kosugi+Maru&family=RocknRoll+One&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bright slice-of-life anime that turns shonen when the storm hits
+   IDEA: a manga volume: tilted panels, screentone, speech bubbles, katakana SFX
+   PICTURE: the playable canvas, a terraced hillside granary with a glowing ion beam
+   COLOUR and TYPE: sky blue to wheat, ink #1B1424, beam pink and cyan, signal red; Dela Gothic One titles, Kosugi Maru speech
+   LAYOUT: modest title, game housing, short help cards */
+:root{color-scheme:light dark;--bg:light-dark(#fff7ea,#17131f);--ink:light-dark(#1b1424,#f6efe6);--mut:light-dark(#6a5a74,#b9abc6);--case:light-dark(#1b1424,#251d30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Kosugi Maru",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Dela Gothic One",sans-serif;font-weight:400;line-height:1.05;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{max-width:1320px;margin:0 auto;padding:20px max(3vw,12px) 10px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.top h1{font-size:clamp(28px,4vw,40px)}.top p{margin:0;color:var(--mut)}
+.case{max-width:1320px;margin:0 auto;padding:0 max(3vw,12px)}
+.frame{background:var(--case);border-radius:14px;padding:10px;box-shadow:0 18px 40px -18px #0009}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:8px;background:#fffaf0;touch-action:none;outline:none}
+canvas:focus-visible{box-shadow:0 0 0 3px #ff4fa3}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.bar button{font:16px "RocknRoll One",sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid #1b1424;background:#ffc400;color:#1b1424;cursor:pointer}
+.bar button.alt{background:#fff4e0}
+.bar button:focus-visible{outline:3px solid #ff4fa3;outline-offset:2px}
+</style>
+<header class="top">
+  <h1>Granary Quadrupole</h1>
+  <p>Keep the ion beam inside the tube. Alternate the magnets. Save the harvest.</p>
+</header>
+<section class="case">
+  <div class="frame">
+    <canvas id="cv" width="1280" height="720" tabindex="0" aria-label="Granary Quadrupole game. Press Enter to start."></canvas>
+    <div class="bar">
+      <button id="bBeam">Start beam (Space)</button>
+      <button id="bStart" class="alt">Continue (Enter)</button>
+      <button id="bRestart" class="alt">Restart (R)</button>
+      <button id="bHint" class="alt">Hint (H)</button>
+      <button id="bLevels" class="alt">Chapters (L)</button>
+      <button id="bSkip" class="alt">Skip cutscene (S)</button>
+    </div>
+  </div>
+</section>
+
+<style>
+.help{max-width:1320px;margin:0 auto;padding:26px max(3vw,12px) 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:22px 36px}
+.help h2{font-size:21px;margin-bottom:6px}.help p,.help li{color:var(--mut);margin:0 0 6px}.help ul{margin:0;padding-left:1.1em}
+kbd{font:14px "RocknRoll One",sans-serif;padding:1px 7px;border-radius:5px;border:1px solid currentColor}
+.pk{color:#e0337f;font-weight:700}.cy{color:#0a9bbf;font-weight:700}
+</style>
+<section class="help">
+  <div>
+    <h2>The one rule</h2>
+    <p>Each magnet station squeezes the beam one way: <span class="pk">pink ↔ sideways</span> or <span class="cy">cyan ↕ up-down</span>. Alternate the colours so the beam stays inside the tube.</p>
+  </div>
+</section>
+
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=1280,H=720,DT=1/60,INK='#1b1424',PINK='#ff4fa3',CYAN='#29e0ff',GOLD='#ffc400',RED='#ff3b3b';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+const TF='"Dela Gothic One",sans-serif',SFX='Bangers,sans-serif',TXT='"Kosugi Maru",sans-serif',HUDF='"RocknRoll One",sans-serif';
+
+let S='BOOT',tAnim=0;
+function update(dt){tAnim+=dt}
+function render(){
+  ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=INK;ctx.font=`36px ${TF}`;ctx.textAlign='center';
+  ctx.fillText('Granary Quadrupole',W/2,H/2-12);
+  ctx.font=`18px ${TXT}`;ctx.fillText('Initializing beamline...',W/2,H/2+24);
+}
+
+/* ---------- loop ---------- */
+let acc=0,last=performance.now();
+function frame(now){requestAnimationFrame(frame);acc+=Math.min((now-last)/1000,.25);last=now;while(acc>=DT){update(DT);acc-=DT}render()}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
