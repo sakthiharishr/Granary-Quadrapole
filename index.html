@@ -147,7 +147,7 @@ function trace(pols,worst,record){
       const ex=Math.abs(r[0][0])+Math.abs(r[1][0]),ey=Math.abs(r[2][0])+Math.abs(r[3][0]),Rx=radius(li,s,worst,0),Ry=radius(li,s,worst,1);
       if(ex>Rx||ey>Ry)ok=false;if(record)env.push([ex,ey,Rx,Ry]);
       for(const q of r)q[0]+=q[1]*STEP}
-    if(record)out[li]=env};
+    if(record)out[li]=env;ln.next.forEach(n=>walk(n,r))};
   walk(0,[[X0,0],[0,XP0],[X0,0],[0,XP0]]);
   return{ok,env:out};
 }
@@ -190,8 +190,9 @@ function update(dt){
     if(Math.abs(io.x)>radius(io.lane,io.s,false,0)||Math.abs(io.y)>radius(io.lane,io.s,false,1)){io.dead=true;G.lost++;const[x,y,nx,ny]=at(ln.path,io.s);G.lastLoss=[x,y];
       G.fx.push({x:x+nx*io.x,y:y+ny*io.x-20,text:pick(['バチッ','ZAP!','バチ!']),col:RED,t:0});beep(150);mood('sweat',1.2);
       if(G.lost>=c.limit){end(false,'Too many ions hit the tube wall.');return}continue}
-    if(io.s>=ln.path.L){io.dead=true;G.got[ln.bin]++;const[x,y]=at(ln.path,ln.path.L);G.fx.push({x,y:y-26,text:'+1',col:GOLD,t:0});mood('happy',.8);
-      if(G.got.every((g,i)=>g>=c.quota[i])){end(true);return}}}
+    if(io.s>=ln.path.L){if(ln.next.length){io.lane=ln.next[G.lane2++%ln.next.length];io.s=0;io.k=0}
+      else{io.dead=true;G.got[ln.bin]++;const[x,y]=at(ln.path,ln.path.L);G.fx.push({x,y:y-26,text:'+1',col:GOLD,t:0});mood('happy',.8);
+        if(G.got.every((g,i)=>g>=c.quota[i])){end(true);return}}}}
   G.ions=G.ions.filter(i=>!i.dead);
   if(G.t>=c.time)end(false,'Time ran out before the bins were full.');
 }
@@ -294,6 +295,7 @@ function drawWorld(){
       ctx.fillStyle=GOLD;ctx.beginPath();ctx.arc(x+nx*io.x,y+ny*io.x,r*.55,0,7);ctx.fill()});
   });
   const p0=at(G.lanes[0].path,0);gun(p0[0],p0[1]);
+  if(G.lanes[0].next.length){const[x,y]=at(G.lanes[0].path,G.lanes[0].path.L);ctx.fillStyle='#ffd36b';ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,24,0,7);ctx.fill();ctx.stroke();txt('ガコン',x,y-34,INK,16,'center',SFX)}
   G.lanes.forEach(ln=>{if(ln.bin===null||ln.bin===undefined)return;const[x,y]=at(ln.path,ln.path.L);bin(x,y,ln.bin)});
   G.st.forEach(o=>drawStation(o));
 }
