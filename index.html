@@ -117,11 +117,11 @@ loadLevel(0);
 
 function sfx(o,t,c){const[x,y]=stPos(o);G.fx.push({x,y:y-46,text:t,col:c,t:0})}
 function flipSt(o,byPlayer=true){
-  if(S!=='PLAY'||G.ended)return;if(o.locked||o.emp>0){sfx(o,'ロック','#9aa0b5');return}
-  o.pol*=-1;G.clicks++;G.last=o;G.hintId=-1;computeEnv();sel=o.id;
+  if(S!=='PLAY'||G.ended)return;if(o.locked||o.emp>0){sfx(o,'ロック','#9aa0b5');beep(110);return}
+  o.pol*=-1;G.clicks++;G.last=o;G.hintId=-1;computeEnv();beep(o.pol>0?880:660);sel=o.id;
   G.fx.push({x:stPos(o)[0],y:stPos(o)[1]-40,text:o.pol>0?'SIDEWAYS!':'UP-DOWN!',col:o.pol>0?PINK:CYAN,t:0,big:1});
 }
-function startBeam(){if(S!=='PLAY'||G.running||G.ended)return;G.running=true;burst(W/2,H/2);G.fx.push({x:W/2,y:H/2,text:'BEAM ON!',col:GOLD,t:0,big:2})}
+function startBeam(){if(S!=='PLAY'||G.running||G.ended)return;G.running=true;burst(W/2,H/2);chime([523,784]);G.fx.push({x:W/2,y:H/2,text:'BEAM ON!',col:GOLD,t:0,big:2})}
 function say(t){G.fx.push({x:W/2,y:H-40,text:t,col:'#fff',t:0,box:1})}
 
 /* ---------- update ---------- */
@@ -137,7 +137,7 @@ function update(dt){
   for(const io of G.ions){const ln=G.lanes[io.lane];const ds=c.speed*dt;io.x+=io.xp*ds;io.y+=io.yp*ds;io.s+=ds;
     while(io.k<ln.st.length&&ln.st[io.k].s<=io.s){const p=ln.st[io.k].pol;io.xp-=p*io.x/F;io.yp+=p*io.y/F;io.k++}
     if(Math.abs(io.x)>radius(io.lane,io.s,false,0)||Math.abs(io.y)>radius(io.lane,io.s,false,1)){io.dead=true;G.lost++;const[x,y,nx,ny]=at(ln.path,io.s);G.lastLoss=[x,y];
-      G.fx.push({x:x+nx*io.x,y:y+ny*io.x-20,text:pick(['バチッ','ZAP!','バチ!']),col:RED,t:0});
+      G.fx.push({x:x+nx*io.x,y:y+ny*io.x-20,text:pick(['バチッ','ZAP!','バチ!']),col:RED,t:0});beep(150);
       if(G.lost>=c.limit){end(false,'Too many ions hit the tube wall.');return}continue}
     if(io.s>=ln.path.L){io.dead=true;G.got[ln.bin]++;const[x,y]=at(ln.path,ln.path.L);G.fx.push({x,y:y-26,text:'+1',col:GOLD,t:0});
       if(G.got.every((g,i)=>g>=c.quota[i])){end(true);return}}}
@@ -147,8 +147,8 @@ function update(dt){
 function end(win,why){
   if(G.ended)return;G.ended=true;G.why=why||'';G.time=G.t;const c=G.c;
   if(win){G.starList=[true,G.lost<=c.starLoss,c.time-G.t>=c.starTime];G.stars=G.starList.filter(Boolean).length;
-    G.score=Math.max(100,Math.round(1000-G.lost*60+(c.time-G.t)*8));S='RESULT';burst(W/2,H/2)}
-  else{S='LOSE'}
+    G.score=Math.max(100,Math.round(1000-G.lost*60+(c.time-G.t)*8));S='RESULT';chime([523,659,784,1046]);burst(W/2,H/2)}
+  else{S='LOSE';chime([330,247,196])}
 }
 
 /* ---------- manga drawing kit ---------- */
@@ -266,13 +266,13 @@ function render(){
 
 /* ---------- input ---------- */
 function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
-cv.addEventListener('pointerdown',e=>{cv.focus();const[x,y]=pos(e);
+cv.addEventListener('pointerdown',e=>{audioOn();cv.focus();const[x,y]=pos(e);
   if(S!=='PLAY'){enter();return}
   const b=hudBtns.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b){b.act();return}
   let best=null,bd=48;G.st.forEach(o=>{const[a,c]=stPos(o),d=Math.hypot(x-a,y-c);if(d<bd){bd=d;best=o}});if(best)flipSt(best)});
 cv.addEventListener('pointermove',e=>{if(S!=='PLAY')return;const[x,y]=pos(e);G.st.forEach(o=>{const[a,c]=stPos(o);if(Math.hypot(x-a,y-c)<48)sel=o.id})});
-function enter(){if(S==='RESULT'||S==='LOSE'){loadLevel(lvl);S='PLAY'}}
-function restart(){loadLevel(lvl);S='PLAY'}
+function enter(){audioOn();if(S==='RESULT'||S==='LOSE'){loadLevel(lvl);S='PLAY'}}
+function restart(){audioOn();loadLevel(lvl);S='PLAY'}
 window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
   if(k===' '||k.startsWith('arrow'))e.preventDefault();if(e.repeat)return;
   if(k==='enter'){enter();return}
@@ -284,7 +284,14 @@ window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
   if(/^[1-9]$/.test(k)&&+k<=n){sel=+k-1;flipSt(G.st[sel]);return}
 });
 const $=id=>document.getElementById(id);
-$('bBeam').onclick=()=>{startBeam();cv.focus()};$('bStart').onclick=()=>{enter();cv.focus()};$('bRestart').onclick=()=>{restart();cv.focus()};
+$('bBeam').onclick=()=>{audioOn();startBeam();cv.focus()};$('bStart').onclick=()=>{enter();cv.focus()};$('bRestart').onclick=()=>{restart();cv.focus()};
+
+/* ---------- audio ---------- */
+let AC=null;
+function audioOn(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}
+function beep(f){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;g.gain.value=.04;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.08);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.09)}catch(e){}}
+function chime(fs){if(!AC)return;fs.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+i*.12;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.08,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+.4);o.connect(g).connect(AC.destination);o.start(t0);o.stop(t0+.45)})}
+function thunder(){if(!AC)return;try{const n=AC.sampleRate*1.2,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2;const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=220;g.gain.value=.5;s.connect(f).connect(g).connect(AC.destination);s.start()}catch(e){}}
 
 /* ---------- loop ---------- */
 let acc=0,last=performance.now();
