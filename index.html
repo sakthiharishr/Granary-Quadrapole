@@ -68,16 +68,58 @@ kbd{font:14px "RocknRoll One",sans-serif;padding:1px 7px;border-radius:5px;borde
 {
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const W=1280,H=720,DT=1/60,INK='#1b1424',PINK='#ff4fa3',CYAN='#29e0ff',GOLD='#ffc400',RED='#ff3b3b';
+const D=220,F=220,R0=34,X0=8,XP0=.02,STEP=4;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 const TF='"Dela Gothic One",sans-serif',SFX='Bangers,sans-serif',TXT='"Kosugi Maru",sans-serif',HUDF='"RocknRoll One",sans-serif';
 
-let S='BOOT',tAnim=0;
-function update(dt){tAnim+=dt}
+/* ---------- chapters ---------- */
+const LEVELS=[
+ {key:'Easy',ch:'Chapter 1 · First Light',col:'#7fd67a',time:60,limit:8,quota:[10],speed:240,starLoss:1,starTime:35,tools:{ion:0,shield:0},
+  lanes:[{pts:[[120,360],[1170,360]],next:[],bin:0}],init:[1,1,1,1,1],lock:[],hop:[],emp:0,
+  tip:'Click stations so the colours alternate. Keep the glow inside the tube, then press Start beam.'}
+];
+
+/* ---------- paths ---------- */
+function mkPath(pts){const seg=[];let s=0;for(let i=1;i<pts.length;i++){const[a,b]=pts[i-1],[c,d]=pts[i],l=Math.hypot(c-a,d-b);seg.push({a:[a,b],t:[(c-a)/l,(d-b)/l],s,l});s+=l}return{pts,seg,L:s}}
+function at(p,s){s=clamp(s,0,p.L);let g=p.seg[p.seg.length-1];for(const q of p.seg)if(s<=q.s+q.l){g=q;break}const u=s-g.s;return[g.a[0]+g.t[0]*u,g.a[1]+g.t[1]*u,-g.t[1],g.t[0]]}
+
+let S='PLAY',lvl=0,G=null,sel=0;
+
+function loadLevel(i){
+  lvl=i;const c=LEVELS[i];
+  const lanes=c.lanes.map(l=>({...l,path:mkPath(l.pts),st:[]}));const st=[];
+  lanes.forEach((ln,li)=>{for(let s=D/2;s<ln.path.L-25;s+=D){const o={id:st.length,lane:li,s,pol:1,locked:false,emp:0};ln.st.push(o);st.push(o)}});
+  st.forEach((o,k)=>{o.pol=c.init[k]??1;o.locked=c.lock.includes(k)});
+  G={c,lanes,st,ions:[],t:0,anim:0,running:false,spawnT:0,spawned:0,lost:0,got:c.quota.map(()=>0),fx:[],shake:0,flash:0,invert:0,
+     tools:{...c.tools},ion:0,shield:false,clicks:0,hints:0,hintId:-1,hintT:0,last:null,emp:null,
+     hop:[],ended:false,ending:false,mood:'idle',moodT:0,lastLoss:null,lane2:0};
+  sel=0;computeEnv();
+}
+const stPos=o=>{const[x,y]=at(G.lanes[o.lane].path,o.s);return[x,y]};
+
+/* ---------- radius & beam optics: thin-lens kicks + drifts; envelope = worst-case of two probe rays per plane ---------- */
+function radius(){return R0}
+function trace(pols,worst,record){
+  const out=[];let ok=true;
+  const walk=(li,ray)=>{const ln=G.lanes[li];const env=[];let k=0;const st=ln.st;let r=ray.map(v=>v.slice());
+    for(let s=0;s<=ln.path.L;s+=STEP){
+      while(k<st.length&&st[k].s<=s){const p=pols[st[k].id];r[0][1]-=p*r[0][0]/F;r[1][1]-=p*r[1][0]/F;r[2][1]+=p*r[2][0]/F;r[3][1]+=p*r[3][0]/F;k++}
+      const ex=Math.abs(r[0][0])+Math.abs(r[1][0]),ey=Math.abs(r[2][0])+Math.abs(r[3][0]),Rx=radius(li,s,worst,0),Ry=radius(li,s,worst,1);
+      if(ex>Rx||ey>Ry)ok=false;if(record)env.push([ex,ey,Rx,Ry]);
+      for(const q of r)q[0]+=q[1]*STEP}
+    if(record)out[li]=env};
+  walk(0,[[X0,0],[0,XP0],[X0,0],[0,XP0]]);
+  return{ok,env:out};
+}
+function pols(){return G.st.map(o=>o.pol)}
+function computeEnv(){const r=trace(pols(),false,true);G.env=r.env;G.fits=r.ok;G.fitsWorst=r.ok}
+loadLevel(0);
+
+function update(dt){if(G)G.anim+=dt}
 function render(){
   ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,W,H);
-  ctx.fillStyle=INK;ctx.font=`36px ${TF}`;ctx.textAlign='center';
-  ctx.fillText('Granary Quadrupole',W/2,H/2-12);
-  ctx.font=`18px ${TXT}`;ctx.fillText('Initializing beamline...',W/2,H/2+24);
+  ctx.fillStyle=INK;ctx.font=`24px ${TF}`;ctx.textAlign='center';
+  ctx.fillText(`${G.c.ch} · fits=${G.fits}`,W/2,H/2);
 }
 
 /* ---------- loop ---------- */
