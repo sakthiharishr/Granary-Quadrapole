@@ -115,6 +115,13 @@ function pols(){return G.st.map(o=>o.pol)}
 function computeEnv(){const r=trace(pols(),false,true);G.env=r.env;G.fits=r.ok;G.fitsWorst=r.ok}
 loadLevel(0);
 
+function sfx(o,t,c){const[x,y]=stPos(o);G.fx.push({x,y:y-46,text:t,col:c,t:0})}
+function flipSt(o,byPlayer=true){
+  if(S!=='PLAY'||G.ended)return;if(o.locked||o.emp>0){sfx(o,'ロック','#9aa0b5');return}
+  o.pol*=-1;G.clicks++;G.last=o;G.hintId=-1;computeEnv();sel=o.id;
+  G.fx.push({x:stPos(o)[0],y:stPos(o)[1]-40,text:o.pol>0?'SIDEWAYS!':'UP-DOWN!',col:o.pol>0?PINK:CYAN,t:0,big:1});
+}
+
 /* ---------- manga drawing kit ---------- */
 function mkTone(r,sp,col){const c=document.createElement('canvas');c.width=c.height=sp;const g=c.getContext('2d');g.fillStyle=col;g.beginPath();g.arc(sp/2,sp/2,r,0,7);g.fill();return ctx.createPattern(c,'repeat')}
 const TONE=mkTone(1.3,6,INK),TONE2=mkTone(2.1,6,INK),TONEW=mkTone(1.4,7,'#ffffff');
@@ -155,6 +162,18 @@ function ribbon(p,env,plane,col){if(!env.length)return;ctx.fillStyle=col;ctx.beg
 function gun(x,y){ctx.fillStyle='#ff4fa3';ctx.strokeStyle=INK;ctx.lineWidth=3;rr(x-70,y-36,60,72,10);ctx.fill();ctx.stroke();ctx.fillStyle=TONE;ctx.globalAlpha=.4;ctx.fillRect(x-40,y-36,30,72);ctx.globalAlpha=1;txt('ION',x-40,y+6,'#fff',18,'center',TF,4)}
 function bin(x,y,b){const c=G.c,got=G.got[b],q=c.quota[b];ctx.fillStyle=b?'#f6d47a':'#fff4e0';ctx.strokeStyle=INK;ctx.lineWidth=3;rr(x-6,y-44,64,88,10);ctx.fill();ctx.stroke();
   ctx.fillStyle='#f6c453';const f=clamp(got/q,0,1);rr(x-2,y+40-80*f,56,80*f,6);ctx.fill();txt(b?'WHEAT':'RICE',x+26,y-52,INK,16,'center',HUDF);txt(`${got}/${q}`,x+26,y+8,INK,20,'center',HUDF)}
+function drawStation(o){
+  const[x,y]=stPos(o),col=o.pol>0?PINK:CYAN,hov=o.id===sel;
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle=col;ctx.strokeStyle=INK;ctx.lineWidth=3;
+  [[0,-1],[1,0],[0,1],[-1,0]].forEach(([dx,dy],k)=>{const big=(o.pol>0)===(k%2===1);ctx.beginPath();ctx.ellipse(dx*30,dy*30,big?13:9,big?13:9,0,0,7);ctx.fillStyle=big?col:'#fff';ctx.fill();ctx.stroke()});
+  rr(-20,-20,40,40,10);ctx.fillStyle=o.locked||o.emp>0?'#9aa0b5':col;ctx.fill();ctx.stroke();
+  if(o.pol<0){ctx.save();rr(-20,-20,40,40,10);ctx.clip();ctx.globalAlpha=.35;ctx.fillStyle=TONEW;ctx.fillRect(-20,-20,40,40);ctx.restore()}
+  arrow(0,0,o.pol>0?'h':'v',15);
+  if(o.locked||o.emp>0){ctx.fillStyle=INK;rr(10,-30,18,15,3);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.beginPath();ctx.arc(19,-30,5,Math.PI,0);ctx.stroke()}
+  if(hov&&S==='PLAY'){ctx.strokeStyle=GOLD;ctx.setLineDash([5,4]);ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,46,0,7);ctx.stroke();ctx.setLineDash([])}
+  ctx.restore();txt(String(o.id+1),x,y+60,INK,15,'center',HUDF,0);
+}
 function drawWorld(){
   scenery(false,false);
   ctx.fillStyle='rgba(255,250,240,.35)';ctx.fillRect(0,56,W,H);
@@ -170,10 +189,25 @@ function drawWorld(){
   });
   const p0=at(G.lanes[0].path,0);gun(p0[0],p0[1]);
   G.lanes.forEach(ln=>{if(ln.bin===null||ln.bin===undefined)return;const[x,y]=at(ln.path,ln.path.L);bin(x,y,ln.bin)});
+  G.st.forEach(o=>drawStation(o));
 }
 
 function update(dt){if(G)G.anim+=dt}
 function render(){drawWorld()}
+
+/* ---------- input ---------- */
+function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
+cv.addEventListener('pointerdown',e=>{cv.focus();const[x,y]=pos(e);
+  if(S!=='PLAY')return;
+  let best=null,bd=48;G.st.forEach(o=>{const[a,c]=stPos(o),d=Math.hypot(x-a,y-c);if(d<bd){bd=d;best=o}});if(best)flipSt(best)});
+cv.addEventListener('pointermove',e=>{if(S!=='PLAY')return;const[x,y]=pos(e);G.st.forEach(o=>{const[a,c]=stPos(o);if(Math.hypot(x-a,y-c)<48)sel=o.id})});
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+  if(k===' '||k.startsWith('arrow'))e.preventDefault();if(e.repeat)return;
+  if(S!=='PLAY')return;const n=G.st.length;
+  if(k==='arrowright'){sel=(sel+1)%n;return}if(k==='arrowleft'){sel=(sel+n-1)%n;return}
+  if(k==='f'||k==='arrowup'||k==='arrowdown'){flipSt(G.st[sel]);return}
+  if(/^[1-9]$/.test(k)&&+k<=n){sel=+k-1;flipSt(G.st[sel]);return}
+});
 
 /* ---------- loop ---------- */
 let acc=0,last=performance.now();
