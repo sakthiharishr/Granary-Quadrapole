@@ -131,6 +131,16 @@ const STORY=[
   ['G','Steady hands, Hina. The whole valley is counting on this harvest.'],
   ['H','Ion-Sort Line, full power! Let’s GO!','ドドド']]
 ];
+const ENDING=[
+ ['T','Final Chapter','Harvest Moon'],
+ ['N','The storm passes. Under a huge orange moon, paper lanterns glow along every terrace.','キラキラ'],
+ ['K','I filed my report. “Line approved. Operator: exceptional.”'],
+ ['H','Ehh?! Exceptional? M-me?'],
+ ['G','You alternated, you stayed calm, and nobody stood on bridged grain. That’s a real granary hand.'],
+ ['M','Chirp chirp! Now Mochi will focus the sparrow flock with alternating— chirp?! Come back!','パタパタ'],
+ ['T','The End','Thanks for playing Granary Quadrupole']
+];
+const LOSE_LINES={H:['Uwaa… the beam got away! One more try!','Okay, okay. Deep breath. Alternate!'],G:['Even old Mugino lost a few beams. Again.','Take turns, Hina. Always take turns.']};
 
 /* ---------- progress ---------- */
 let prog={stars:[],best:[]};
@@ -183,6 +193,7 @@ function solve(){ // nearest passing pattern (hoppers clogged) to the current on
   return best;
 }
 function startLevel(i,withStory){loadLevel(i);if(withStory&&STORY[i]){story={lines:STORY[i],idx:0,ch:0,after:'play'};S='STORY'}else S='PLAY'}
+function startEnding(){G.ending=true;story={lines:ENDING,idx:0,ch:0,after:'menu'};S='STORY'}
 
 function sfx(o,t,c){const[x,y]=stPos(o);G.fx.push({x,y:y-46,text:t,col:c,t:0})}
 function flipSt(o,byPlayer=true){
@@ -233,7 +244,7 @@ function end(win,why){
   if(win){G.starList=[true,G.lost<=c.starLoss,c.time-G.t>=c.starTime];G.stars=G.starList.filter(Boolean).length;
     G.score=Math.max(100,Math.round(1000-G.lost*60+(c.time-G.t)*8+(G.tools.ion+G.tools.shield)*150));G.newBest=!(prog.best[lvl]>=G.score);
     prog.stars[lvl]=Math.max(prog.stars[lvl]||0,G.stars);prog.best[lvl]=Math.max(prog.best[lvl]||0,G.score);save();S='RESULT';chime([523,659,784,1046]);burst(W/2,H/2)}
-  else{S='LOSE';chime([330,247,196])}
+  else{G.who=pick(['H','G']);G.radio=pick(LOSE_LINES[G.who]);S='LOSE';chime([330,247,196])}
 }
 
 /* ---------- story flow ---------- */
@@ -260,7 +271,8 @@ let bursts=[];function burst(x,y){bursts.push({x,y,t:0,seed:Math.random()*1000|0
 function scenery(storm,night){
   const bands=night?['#1d1b3a','#2c2856','#4a3a6e','#8a5a6a']:storm?['#2a2d5c','#3a3f78','#4c4f8c','#6a6aa0']:['#7cc8ff','#9ed8ff','#cfeaff','#fde7c8'];
   bands.forEach((c,i)=>{ctx.fillStyle=c;ctx.fillRect(0,i*110,W,111)});
-  if(!storm&&!night){ctx.fillStyle='#fff';[[180,90,60],[240,80,44],[900,120,70],[970,110,50]].forEach(([x,y,r])=>{ctx.beginPath();ctx.arc(x,y,r,Math.PI,0);ctx.fill()})}
+  if(night){ctx.fillStyle='#ffb347';ctx.beginPath();ctx.arc(1040,150,70,0,7);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=INK;ctx.stroke();ctx.save();ctx.beginPath();ctx.arc(1040,150,70,0,7);ctx.clip();ctx.fillStyle=TONE;ctx.globalAlpha=.25;ctx.fillRect(1000,80,120,140);ctx.restore();ctx.globalAlpha=1}
+  else if(!storm){ctx.fillStyle='#fff';[[180,90,60],[240,80,44],[900,120,70],[970,110,50]].forEach(([x,y,r])=>{ctx.beginPath();ctx.arc(x,y,r,Math.PI,0);ctx.fill()})}
   const terr=[[440,'#c8e07a','#a6c25a'],[540,'#b5d468','#93b04c'],[640,'#a2c458','#82a040']];
   ctx.lineWidth=3;ctx.strokeStyle=INK;
   terr.forEach(([y,c1,c2],i)=>{ctx.fillStyle=storm?'#5a6a5a':c1;ctx.beginPath();ctx.moveTo(0,H);ctx.lineTo(0,y-30+i*6);ctx.quadraticCurveTo(W/2,y-60,W,y-10);ctx.lineTo(W,H);ctx.fill();ctx.stroke();
@@ -456,7 +468,8 @@ function drawStory(){
   const txtShown=ln[1].slice(0,Math.floor(story.ch)),done=story.ch>=ln[1].length,talk=!done&&Math.sin(G.anim*22)>0;
   if(ln[0]==='N'){
     panel([[30,30],[W-30,40],[W-40,500],[40,486]],()=>{scenery(storm,night);if(G){G.lanes.forEach(l=>{tubePath(l.path);ctx.strokeStyle=INK;ctx.lineWidth=26;ctx.lineCap='round';ctx.stroke();ctx.strokeStyle=PINK;ctx.lineWidth=8;ctx.stroke()})}
-      if(storm&&Math.sin(G.anim*3)>.7){ctx.strokeStyle='#fff';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(700,40);ctx.lineTo(660,160);ctx.lineTo(720,170);ctx.lineTo(640,320);ctx.stroke()}});
+      if(storm&&Math.sin(G.anim*3)>.7){ctx.strokeStyle='#fff';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(700,40);ctx.lineTo(660,160);ctx.lineTo(720,170);ctx.lineTo(640,320);ctx.stroke()}
+      if(night)for(let i=0;i<14;i++){const x=80+i*85,y=380+Math.sin(i)*30;ctx.fillStyle='#ff6a3d';rr(x,y,22,30,8);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=2.5;ctx.stroke();ctx.fillStyle='rgba(255,200,120,.35)';ctx.beginPath();ctx.arc(x+11,y+15,30,0,7);ctx.fill()}});
     ctx.fillStyle='#fff';ctx.strokeStyle=INK;ctx.lineWidth=4;ctx.fillRect(120,520,1040,140);ctx.strokeRect(120,520,1040,140);wrap(txtShown,150,566,980,34,INK,24);
     if(ln[2]){ctx.save();ctx.translate(1060,140);ctx.rotate(.12);txt(ln[2],0,0,'#fff',70,'center',TF,10);ctx.restore()}
   }else{const who=ln[0],c=CAST[who];
@@ -471,12 +484,13 @@ function drawStory(){
   if(done&&Math.sin(G.anim*6)>0){ctx.fillStyle=INK;ctx.beginPath();ctx.moveTo(W-70,H-70);ctx.lineTo(W-50,H-70);ctx.lineTo(W-60,H-56);ctx.fill()}
 }
 
-function overlay(head,lines,cta,starList){
+function overlay(head,lines,cta,starList,who){
   ctx.fillStyle='rgba(27,20,36,.86)';ctx.fillRect(0,0,W,H);
   ctx.save();ctx.translate(W/2,150);ctx.rotate(-.03);txt(head,0,0,'#fff',62,'center',TF,10);ctx.restore();let y=220;
   if(starList){const n=['Cleared',`≤${G.c.starLoss} lost`,`${G.c.starTime}s left`];starList.forEach((on,k)=>{const x=W/2-170+k*170;
       ctx.save();ctx.translate(x,y+40);ctx.fillStyle=on?GOLD:'#3a3048';ctx.strokeStyle=INK;ctx.lineWidth=4;ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?18:42;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
       txt(n[k],x,y+108,on?'#fff':'#8a809a',17,'center',HUDF)});y+=130}
+  if(who){bust(who,180,y+150,.9,false,'sweat')}
   lines.forEach((s,i)=>txt(s,W/2,y+60+i*36,'#fff4e0',22,'center',TXT));if(cta)txt(cta,W/2,y+60+lines.length*36+50,GOLD,26,'center',TF,6);
 }
 const cards=()=>LEVELS.map((L,i)=>({x:70+i*232,y:330,w:212,h:260,i}));
@@ -505,8 +519,8 @@ function render(){
   if(S==='STORY'){drawStory();ctx.restore();return}
   drawWorld();drawHUD();
   if(S==='RESULT'){const last=lvl===LEVELS.length-1;overlay('CLEAR!!',[`Lost ${G.lost} · ${(G.c.time-G.time).toFixed(0)}s left · ${G.clicks} flips · score ${G.score}${G.newBest?' · NEW BEST!':''}`],
-    last?'Enter: chapters':`Enter: ${LEVELS[lvl+1].key} · R: replay · L: chapters`,G.starList)}
-  if(S==='LOSE')overlay('BEAM LOST…',[G.why],'R to retry · L for chapters');
+    last?'Enter: the Harvest Moon':`Enter: ${LEVELS[lvl+1].key} · R: replay · L: chapters`,G.starList)}
+  if(S==='LOSE')overlay('BEAM LOST…',[G.why,`${CAST[G.who].name.split(' ')[0]}: “${G.radio}”`],'R to retry · H in-game for a hint · L for chapters',null,G.who);
   ctx.restore();
 }
 
@@ -521,7 +535,7 @@ cv.addEventListener('pointerdown',e=>{audioOn();cv.focus();const[x,y]=pos(e);
   let best=null,bd=48;G.st.forEach(o=>{const[a,c]=stPos(o),d=Math.hypot(x-a,y-c);if(d<bd){bd=d;best=o}});if(best)flipSt(best)});
 cv.addEventListener('pointermove',e=>{if(S!=='PLAY')return;const[x,y]=pos(e);G.st.forEach(o=>{const[a,c]=stPos(o);if(Math.hypot(x-a,y-c)<48)sel=o.id})});
 function enter(){audioOn();if(S==='MENU')chooseLevel(menuSel);else if(S==='STORY')storyNext();
-  else if(S==='RESULT'){if(lvl<LEVELS.length-1){menuSel=lvl+1;startLevel(lvl+1,true)}else toMenu()}else if(S==='LOSE')startLevel(lvl,false)}
+  else if(S==='RESULT'){if(lvl<LEVELS.length-1){menuSel=lvl+1;startLevel(lvl+1,true)}else startEnding()}else if(S==='LOSE')startLevel(lvl,false)}
 function restart(){audioOn();if(S==='MENU'||S==='STORY')return;startLevel(lvl,false)}
 function toMenu(){S='MENU';story=null;menuSel=lvl}
 function skip(){if(S==='STORY')storyDone()}
