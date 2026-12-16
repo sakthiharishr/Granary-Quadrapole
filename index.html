@@ -79,7 +79,11 @@ const LEVELS=[
   tip:'Click stations so the colours alternate. Keep the glow inside the tube, then press Start beam.'},
  {key:'Mid',ch:'Chapter 2 · The Long Way Down',col:'#29b6ff',time:75,limit:8,quota:[14],speed:250,starLoss:2,starTime:40,tools:{ion:0,shield:0},
   lanes:[{pts:[[110,230],[1060,230],[1170,345],[1060,460],[150,460]],next:[],bin:0}],init:[1,1,-1,1,1,-1,-1,1,-1,-1],lock:[],hop:[],emp:0,
-  tip:'The tube winds down two terraces. Bends don’t matter: just keep alternating.'}
+  tip:'The tube winds down two terraces. Bends don’t matter: just keep alternating.'},
+ {key:'High',ch:'Chapter 3 · Hammer Rash',col:'#ffb03b',time:80,limit:8,quota:[16],speed:250,starLoss:2,starTime:35,tools:{ion:1,shield:0},
+  lanes:[{pts:[[110,200],[1080,200],[1170,300],[1080,400],[220,400],[130,500],[220,600],[1170,600]],next:[],bin:0}],
+  init:[1,-1,1,1,-1,1,-1,-1,1,-1,1,1,-1,1,1],lock:[4],hop:[{lane:0,s0:560,s1:700,factor:.58,period:9,phase:2},{lane:0,s0:1700,s1:1840,factor:.58,period:9,phase:6.5}],emp:0,
+  tip:'Hoppers clog and squeeze the tube (dashed line). Make the beam fit the squeeze too.'}
 ];
 
 /* ---------- story: T title, N narration, H Hina, G Gramps, K Kaito, M Mochi. Optional 3rd item = SFX ---------- */
@@ -96,7 +100,13 @@ const STORY=[
   ['K','Kaito Sumida, regional accelerator board. I’m here to audit your line. Hm. A winding tube? Inefficient.'],
   ['H','It winds because the terraces wind! The beam doesn’t care about bends, only about the stations.'],
   ['K','…That’s technically correct. Show me, then.'],
-  ['H','(Grr. Watch me, city boy!)']]
+  ['H','(Grr. Watch me, city boy!)']],
+ [['T','Chapter 3','Hammer Rash'],
+  ['N','Damp weather. Grain bridges inside the auger hoppers, and clogs burst dust and static into the tube.','ゴゴゴ'],
+  ['G','Nobody goes into those bins. Bridged grain is a liar: it looks solid, and it isn’t. We fix it from outside.'],
+  ['K','When a hopper clogs, that part of the tube gets narrower. The dashed line shows how narrow.'],
+  ['H','So the beam has to fit the squeeze too… I can shift where it’s thin by changing the pattern!'],
+  ['M','Q gives you one Ionizer blast: a wider tube for five seconds! Chirp!']]
 ];
 
 /* ---------- progress ---------- */
@@ -161,6 +171,7 @@ function startBeam(){if(S!=='PLAY'||G.running||G.ended)return;G.running=true;bur
 function hint(){if(S!=='PLAY'||G.ended)return;const p=solve();G.hints++;
   if(!p){say('Hmm… no pattern fits right now. Use the Ionizer!');return}
   const o=G.st.find(o=>p[o.id]!==o.pol);if(!o){say('Already perfect! Press Start beam!');return}G.hintId=o.id;G.hintT=4;say(`Try flipping station ${o.id+1}!`)}
+function ionizer(){if(S!=='PLAY'||G.tools.ion<=0||G.ion>0){beep(110);return}G.tools.ion--;G.ion=5;computeEnv();chime([660,990]);G.fx.push({x:W/2,y:120,text:'IONIZER!',col:CYAN,t:0,big:2})}
 function say(t){G.fx.push({x:W/2,y:H-40,text:t,col:'#fff',t:0,box:1})}
 
 /* ---------- update ---------- */
@@ -171,7 +182,7 @@ function update(dt){
   const c=G.c;G.shake=Math.max(0,G.shake-dt);G.flash=Math.max(0,G.flash-dt*2);G.invert=Math.max(0,G.invert-dt);G.hintT=Math.max(0,G.hintT-dt);G.moodT=Math.max(0,G.moodT-dt);
   G.fx=G.fx.filter(f=>(f.t+=dt)<(f.box?2.4:1.3));
   if(!G.running){computeEnv();return}
-  G.t+=dt;
+  G.t+=dt;if(G.ion>0){G.ion-=dt;if(G.ion<=0)G.ion=0}
   computeEnv();
   G.spawnT-=dt;if(G.spawnT<=0){G.spawnT=.42;G.ions.push({lane:0,s:0,x:rnd(-X0,X0),xp:rnd(-XP0,XP0),y:rnd(-X0,X0),yp:rnd(-XP0,XP0),k:0})}
   for(const io of G.ions){const ln=G.lanes[io.lane];const ds=c.speed*dt;io.x+=io.xp*ds;io.y+=io.yp*ds;io.s+=ds;
@@ -296,6 +307,8 @@ function drawHUD(){
   txt(q,610,36,GOLD,19,'center',HUDF);
   txt(`Lost ${G.lost}/${c.limit}`,800,36,G.lost>c.limit*.6?RED:'#fff',19,'center',HUDF);
   const left=Math.max(0,c.time-G.t);txt(`${left.toFixed(0)}s`,W-16,37,left<15?RED:'#fff',22,'right',HUDF);
+  let x=900;const chip=(lab,on,act,col)=>{ctx.fillStyle=on?col:'#3a3048';ctx.strokeStyle='#fff';ctx.lineWidth=2;rr(x,10,lab.length*9+22,34,8);ctx.fill();ctx.stroke();txt(lab,x+(lab.length*9+22)/2,33,on?INK:'#8a809a',15,'center',HUDF);hudBtns.push({x,y:10,w:lab.length*9+22,h:34,act});x+=lab.length*9+30};
+  if(c.tools.ion)chip(`Q Ionizer×${G.tools.ion}`,G.tools.ion>0,ionizer,CYAN);
   if(!G.running){const fits=G.fitsWorst;ctx.fillStyle='rgba(255,250,240,.94)';ctx.strokeStyle=INK;ctx.lineWidth=3;rr(W/2-330,64,660,50,12);ctx.fill();ctx.stroke();
     txt(fits?'✓ Both glows fit! Press SPACE or click START BEAM':'Glow touches the wall: flip stations until it fits',W/2,96,fits?'#2a8a3a':RED,19,'center',TXT);
     ctx.fillStyle=fits?GOLD:'#e8dcc8';ctx.strokeStyle=INK;rr(W/2-110,124,220,46,12);ctx.fill();ctx.stroke();txt('START BEAM',W/2,156,INK,22,'center',TF);hudBtns.push({x:W/2-110,y:124,w:220,h:46,act:startBeam});
@@ -485,7 +498,7 @@ window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
   if(k==='arrowright'){sel=(sel+1)%n;return}if(k==='arrowleft'){sel=(sel+n-1)%n;return}
   if(k==='f'||k==='arrowup'||k==='arrowdown'){flipSt(G.st[sel]);return}
   if(/^[1-9]$/.test(k)&&+k<=n){sel=+k-1;flipSt(G.st[sel]);return}
-  if(k==='h')hint();
+  if(k==='h')hint();if(k==='q')ionizer();
 });
 const $=id=>document.getElementById(id);
 $('bBeam').onclick=()=>{audioOn();startBeam();cv.focus()};$('bStart').onclick=()=>{enter();cv.focus()};$('bRestart').onclick=()=>{restart();cv.focus()};
