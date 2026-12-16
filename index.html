@@ -166,7 +166,8 @@ const save=()=>{try{localStorage.setItem('gq-prog',JSON.stringify(prog))}catch(e
 const unlocked=i=>i===0||(prog.stars[i-1]||0)>0;
 
 /* ---------- paths ---------- */
-function mkPath(pts){const seg=[];let s=0;for(let i=1;i<pts.length;i++){const[a,b]=pts[i-1],[c,d]=pts[i],l=Math.hypot(c-a,d-b);seg.push({a:[a,b],t:[(c-a)/l,(d-b)/l],s,l});s+=l}return{pts,seg,L:s}}
+function mkPath(pts){const seg=[];let s=0;for(let i=1;i<pts.length;i++){const[a,b]=pts[i-1],[c,d]=pts[i],l=Math.hypot(c-a,d-b);seg.push({a:[a,b],t:[(c-a)/l,(d-b)/l],s,l});s+=l}
+  const p={pts,seg,L:s,samples:[]};for(let d=0;d<=s;d+=STEP*2)p.samples.push(at(p,d));return p}
 function at(p,s){s=clamp(s,0,p.L);let g=p.seg[p.seg.length-1];for(const q of p.seg)if(s<=q.s+q.l){g=q;break}const u=s-g.s;return[g.a[0]+g.t[0]*u,g.a[1]+g.t[1]*u,-g.t[1],g.t[0]]}
 
 let S='MENU',lvl=0,G=null,menuSel=0,story=null,sel=0;
@@ -174,14 +175,14 @@ let S='MENU',lvl=0,G=null,menuSel=0,story=null,sel=0;
 function loadLevel(i){
   lvl=i;const c=LEVELS[i];
   const lanes=c.lanes.map(l=>({...l,path:mkPath(l.pts),st:[]}));const st=[];
-  lanes.forEach((ln,li)=>{for(let s=D/2;s<ln.path.L-25;s+=D){const o={id:st.length,lane:li,s,pol:1,locked:false,emp:0};ln.st.push(o);st.push(o)}});
+  lanes.forEach((ln,li)=>{for(let s=D/2;s<ln.path.L-25;s+=D){const[x,y]=at(ln.path,s);const o={id:st.length,lane:li,s,pos:[x,y],pol:1,locked:false,emp:0};ln.st.push(o);st.push(o)}});
   st.forEach((o,k)=>{o.pol=c.init[k]??1;o.locked=c.lock.includes(k)});
   G={c,lanes,st,ions:[],t:0,anim:0,running:false,spawnT:0,lost:0,got:c.quota.map(()=>0),fx:[],shake:0,invert:0,
      tools:{...c.tools},ion:0,shield:false,clicks:0,hints:0,hintId:-1,hintT:0,last:null,emp:c.emp?{next:c.emp,warn:false}:null,
      hop:c.hop.map(h=>({...h})),ended:false,ending:false,mood:'idle',moodT:0,lane2:0};
   sel=0;computeEnv();
 }
-const stPos=o=>{const[x,y]=at(G.lanes[o.lane].path,o.s);return[x,y]};
+const stPos=o=>o.pos;
 
 /* ---------- hoppers & radius ---------- */
 function hopState(h,t){const ph=((t+h.phase)%h.period+h.period)%h.period;return ph<h.period-5.5?'clear':ph<h.period-4?'warn':'clog'}
@@ -309,9 +310,9 @@ function silo(x,y,w,h,dark){
 
 /* ---------- game world ---------- */
 function tubePath(p){ctx.beginPath();p.pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y))}
-function ribbon(p,env,plane,col){if(!env.length)return;ctx.fillStyle=col;ctx.beginPath();const pts=[];
-  for(let i=0;i<env.length;i+=2){const[x,y,nx,ny]=at(p,i*STEP),w=Math.min(env[i][plane],R0*1.6);pts.push([x,y,nx,ny,w])}
-  pts.forEach(([x,y,nx,ny,w],i)=>i?ctx.lineTo(x+nx*w,y+ny*w):ctx.moveTo(x+nx*w,y+ny*w));for(let i=pts.length-1;i>=0;i--){const[x,y,nx,ny,w]=pts[i];ctx.lineTo(x-nx*w,y-ny*w)}ctx.closePath();ctx.fill()}
+function ribbon(p,env,plane,col){if(!env.length)return;ctx.fillStyle=col;ctx.beginPath();const smp=p.samples,n=Math.min(smp.length,Math.ceil(env.length/2));
+  for(let k=0;k<n;k++){const[x,y,nx,ny]=smp[k],w=Math.min(env[k*2][plane],R0*1.6);k?ctx.lineTo(x+nx*w,y+ny*w):ctx.moveTo(x+nx*w,y+ny*w)}
+  for(let k=n-1;k>=0;k--){const[x,y,nx,ny]=smp[k],w=Math.min(env[k*2][plane],R0*1.6);ctx.lineTo(x-nx*w,y-ny*w)}ctx.closePath();ctx.fill()}
 function gun(x,y){ctx.fillStyle='#ff4fa3';ctx.strokeStyle=INK;ctx.lineWidth=3;rr(x-70,y-36,60,72,10);ctx.fill();ctx.stroke();ctx.fillStyle=TONE;ctx.globalAlpha=.4;ctx.fillRect(x-40,y-36,30,72);ctx.globalAlpha=1;txt('ION',x-40,y+6,'#fff',18,'center',TF,4)}
 function bin(x,y,b){const c=G.c,got=G.got[b],q=c.quota[b];ctx.fillStyle=b?'#f6d47a':'#fff4e0';ctx.strokeStyle=INK;ctx.lineWidth=3;rr(x-6,y-44,64,88,10);ctx.fill();ctx.stroke();
   ctx.fillStyle='#f6c453';const f=clamp(got/q,0,1);rr(x-2,y+40-80*f,56,80*f,6);ctx.fill();txt(b?'WHEAT':'RICE',x+26,y-52,INK,16,'center',HUDF);txt(`${got}/${q}`,x+26,y+8,INK,20,'center',HUDF)}
@@ -348,7 +349,7 @@ function drawWorld(){
     tubePath(ln.path,R0+9);ctx.strokeStyle=INK;ctx.lineWidth=(R0+9)*2+6;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
     tubePath(ln.path);ctx.strokeStyle='#e9f6ff';ctx.lineWidth=(R0+9)*2;ctx.stroke();
     ctx.strokeStyle='#d4ecfa';ctx.lineWidth=R0*2;ctx.stroke();
-    for(let i=0;i<env.length;i+=2){const[ex,ey,Rx,Ry]=env[i],m=Math.max(ex/Rx,ey/Ry);if(m<.88)continue;const[x,y]=at(ln.path,i*STEP);ctx.fillStyle=m>1?'rgba(255,59,59,.55)':'rgba(255,176,59,.4)';ctx.beginPath();ctx.arc(x,y,R0+10,0,7);ctx.fill()}
+    for(let i=0,k=0;i<env.length&&k<ln.path.samples.length;i+=2,k++){const[ex,ey,Rx,Ry]=env[i],m=Math.max(ex/Rx,ey/Ry);if(m<.88)continue;const[x,y]=ln.path.samples[k];ctx.fillStyle=m>1?'rgba(255,59,59,.55)':'rgba(255,176,59,.4)';ctx.beginPath();ctx.arc(x,y,R0+10,0,7);ctx.fill()}
     G.hop.filter(h=>h.lane===li).forEach(h=>drawHopper(ln.path,h));
     ctx.globalCompositeOperation='lighter';
     ribbon(ln.path,env,1,'rgba(41,224,255,.40)');ribbon(ln.path,env,0,'rgba(255,79,163,.45)');
